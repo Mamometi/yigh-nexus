@@ -41,6 +41,10 @@ app.include_router(auth_router)
 app.include_router(assistant_router)
 app.include_router(launchpad_router)
 app.include_router(hub_router)
+# Warm the Toolkit's faculty index in the background, so the first person to describe a project doesn't wait for it.
+import threading as _threading
+from backend.hub.api import warm as _warm_hub
+_threading.Thread(target=_warm_hub, daemon=True).start()
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost:5180"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 

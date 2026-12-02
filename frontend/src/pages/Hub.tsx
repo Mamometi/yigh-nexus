@@ -127,7 +127,7 @@ function TopicView({ t }: { t: Topic }) {
             <div className="topic__meta">
               {t.last_reviewed && <span className="muted small">Last reviewed: {new Date(t.last_reviewed + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>}
               <span className="topic__acts">
-                <button className="link-btn small" onClick={() => window.print()}>🖶 Print</button>
+                <button className="link-btn small" onClick={() => window.print()}>Print</button>
                 <ShareButton title={t.title} />
                 <SaveButton small item={{ kind: 'guide', id: t.slug, title: t.title, sub: s.title, url: `/hub/${s.slug}/${t.slug}` }} />
               </span>
@@ -190,5 +190,5 @@ function ShareButton({ title }: { title: string }) {
       else { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 2000) }
     } catch { /* the person closed the share sheet */ }
   }
-  return <button className="link-btn small" onClick={share}>{done ? '✓ Link copied' : '⤴ Share'}</button>
+  return <button className="link-btn small" onClick={share}>{done ? '✓ Link copied' : 'Share'}</button>
 }

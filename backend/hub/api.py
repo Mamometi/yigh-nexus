@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -309,41 +310,135 @@ def _words(text: str) -> set[str]:
     return set(tokens(text))
 
 
-def _match_faculty(text: str, k: int = 8) -> list[dict]:
-    from backend.nexus import api as nexus_api
+_IX = None
+_IX_LOCK = threading.Lock()
+
+
+def faculty_index():
+    """A light faculty index just for the Toolkit (about half a second to build), without loading the AI matcher.
+    Built once and kept; warmed in the background when the server starts."""
+    global _IX
+    if _IX is None:
+        with _IX_LOCK:
+            if _IX is None:
+                from backend.app.database import SessionLocal
+                from backend.nexus.retrieval import FacultyIndex, load_dossiers
+                with SessionLocal() as db:
+                    _IX = FacultyIndex(load_dossiers(db))
+    return _IX
+
+
+def warm():
+    """Called at startup in a background thread so the first visitor doesn't wait for the index."""
+    try:
+        faculty_index()
+        _load("topics.json"); _load("facilities.json")
+    except Exception:   # warming is best-effort; the first request builds it instead
+        pass
+
+
+# ---- what a project needs, in the same tags faculty and partners carry
+# Everyday wording the profile classifier doesn't cover, mapped to the shared tags (project text only).
+PROJECT_SYNONYMS = [
+    (r"mobile phone|cell ?phone|\bsms\b|text messag|\bmhealth\b|smartphone|\bapp\b|telemedicine|telehealth|wearable", "Digital Health"),
+    (r"\bcohort\b|surveillance|prevalence|incidence|risk factors?|case-control|cross-sectional", "Epidemiology"),
+    (r"randomi[sz]ed|clinical trial|\btrial\b", "Epidemiology"),
+    (r"scale[- ]up|implementation|uptake|fidelity|adoption", "Implementation Science"),
+    (r"cost[- ]effective|economic evaluation|costing", "Health Economics"),
+    (r"predict\w* model|machine learning|deep learning|artificial intelligence|\bAI\b", "AI & Machine Learning"),
+    (r"sequenc\w*|genom\w*|genetic", "Genomics"),
+    (r"training (?:of |for )?(?:nurses|doctors|clinicians|health workers)|curricul\w+|capacity building", "Medical Education & Training"),
+    (r"pregnan\w*|maternal|newborn|neonat\w*|antenatal|postpartum", "Maternal & Child Health"),
+    (r"hypertension|blood pressure|stroke|heart", "Cardiovascular Disease"),
+    (r"depress\w*|anxiety|psycholog\w*|mental", "Mental Health"),
+    (r"older adults|elderly|ageing|aging", "Aging"),
+    (r"refugee|displaced|humanitarian|conflict", "Humanitarian & Refugee Health"),
+]
+
+
+def project_components(text: str) -> dict:
+    """Read a project description into topics, methods and places, using the same classifier as faculty profiles."""
+    import re
+    from backend.app.classification.rules import extract_geography, extract_keywords
+    ix = faculty_index()
+    method_vocab = {m for d in ix.d.values() for m in d.methods}
+    tags = set(extract_keywords({"research_interests": text}))
+    tags |= {tag for rx, tag in PROJECT_SYNONYMS if re.search(rx, text, re.I)}
+    places = sorted(extract_geography({"research_interests": text}))
+    return {"topics": sorted(t for t in tags if t not in method_vocab), "methods": sorted(t for t in tags if t in method_vocab),
+            "places": places}
+
+
+def _region_match(place: str, wanted: list[str]) -> str | None:
+    """'exact' if the place is one the project names, 'region' if it is in the same wider region (Kenya ~ East Africa)."""
+    from backend.app.matching.config import broader
+    if place in wanted:
+        return "exact"
+    if any(place in broader(w) or w in broader(place) or (broader(place) & broader(w) - {"Africa", "Asia", "LMICs"}) for w in wanted):
+        return "region"
+    return None
+
+
+def _match_faculty(comp: dict, text: str, k: int = 8) -> list[dict]:
+    """Faculty must share at least one topic or method with the project. Places only add weight, never qualify on their own.
+    Specific shared tags (e.g. Malaria) count for more than broad ones (e.g. Infectious Disease)."""
     from backend.nexus.retrieval import tokens
+    ix = faculty_index()
     q = tokens(text)
-    low = text.lower()
-    with nexus_api.MATCHER_LOCK:
-        ix = nexus_api.get_matcher().ix
-        scored = []
-        for fid, d in ix.d.items():
-            s = ix.bm25(q, fid)
-            hits = sorted({t for t in list(d.expertise) + list(d.places) + list(d.methods) if t.lower() in low})
-            s += 2.5 * len(hits)
-            if s > 0:
-                scored.append((s, d, hits))
-        scored.sort(key=lambda x: -x[0])
-        return [{"id": d.id, "name": d.name, "title": d.title, "school": d.school,
-                 "why": hits[:4] or sorted((set(q) & set(tokens(d.text))) - GENERIC)[:4]} for _, d, hits in scored[:k]]
+    spec = ix.tag_spec
+    scored = []
+    for d in ix.d.values():
+        topics = [t for t in comp["topics"] if t in d.expertise]
+        methods = [m for m in comp["methods"] if m in d.methods]
+        if not topics and not methods:
+            continue
+        places = [p for p in d.places if _region_match(p, comp["places"]) == "exact"]
+        near = [] if places else [p for p in d.places if _region_match(p, comp["places"]) == "region"][:1]
+        score = (sum(1 + 3 * spec.get(t, .5) for t in topics) + sum(1 + 2 * spec.get(m, .5) for m in methods)
+                 + 2 * len(places) + 0.7 * len(near) + 0.15 * ix.bm25(q, d.id))
+        why = [{"kind": "topic", "tag": t} for t in topics] + [{"kind": "method", "tag": m} for m in methods] + \
+              [{"kind": "place", "tag": p} for p in places] + [{"kind": "region", "tag": p} for p in near]
+        scored.append((score, d, why))
+    scored.sort(key=lambda x: -x[0])
+    # A team should cover what the project needs: first the strongest person for each topic and method, then the rest by score.
+    picked, seen = [], set()
+    for need in comp["topics"] + comp["methods"]:
+        best = next((x for x in scored if x[1].id not in seen and any(w["tag"] == need for w in x[2])), None)
+        if best:
+            picked.append(best); seen.add(best[1].id)
+    picked += [x for x in scored if x[1].id not in seen][: max(0, k - len(picked))]
+    picked = sorted(picked[:k], key=lambda x: -x[0])
+    return [{"id": d.id, "name": d.name, "title": d.title, "school": d.school, "why": why,
+             "covers": [w["tag"] for w in why if w["kind"] in ("topic", "method")]} for _, d, why in picked]
 
 
-def _match_partners(text: str, k: int = 8) -> list[dict]:
+def _match_partners(comp: dict, text: str, k: int = 8) -> list[dict]:
+    """Partners must match on place (same country, or same wider region with shared expertise) or on specific expertise.
+    An organization the text names outright always comes first."""
     from backend.partners.api import partner_db
     from backend.partners.models import Org
-    words, low = _words(text), text.lower()
+    low = text.lower()
+    orgs = partner_db().scalars(select(Org)).all()
+    from collections import Counter
+    df = Counter(t for o in orgs for t in json.loads(o.expertise or "{}"))
+    spec = lambda t: 1 - df[t] / max(1, len(orgs))          # rarer tags among partners are more telling
+    wanted_tags = set(comp["topics"]) | set(comp["methods"])
     out = []
-    for o in partner_db().scalars(select(Org)).all():
+    for o in orgs:
         tags = set(json.loads(o.expertise or "{}"))
-        hay = _words(f"{o.name} {o.description or ''} {' '.join(tags)}")
-        country = bool(o.country and o.country.lower() in low)
-        named = o.name.lower() in low                       # the text names this organization outright
-        score = len(words & hay) + 4 * country + 2 * len({t for t in tags if t.lower() in low}) + 12 * named
-        if score >= 2:
-            out.append((score + 0.5 * bool(o.yale_links), {
-                "id": o.id, "name": o.name, "country": o.country, "type": o.org_type, "website": o.website,
-                "works_with_yale": bool(o.yale_links),
-                "why": (["named in your text"] if named else []) + ([o.country] if country else []) + sorted(t for t in tags if t.lower() in low)[:3]}))
+        shared = sorted(tags & wanted_tags, key=lambda t: -spec(t))
+        where = _region_match(o.country, comp["places"]) if o.country and comp["places"] else None
+        named = o.name.lower() in low
+        # with no place in common, a partner must share a specific *topic* (a shared method alone is not enough)
+        specific = [t for t in shared if spec(t) >= .5 and t in comp["topics"]]
+        if not (named or where == "exact" or (where == "region" and shared) or specific):
+            continue
+        score = 20 * named + 6 * (where == "exact") + 2 * (where == "region") + sum(1 + 2 * spec(t) for t in shared) + 0.5 * bool(o.yale_links)
+        why = ([{"kind": "named", "tag": "named in your text"}] if named else []) + \
+              ([{"kind": "place", "tag": o.country}] if where == "exact" else [{"kind": "region", "tag": o.country}] if where == "region" else []) + \
+              [{"kind": "topic", "tag": t} for t in shared[:3]]
+        out.append((score, {"id": o.id, "name": o.name, "country": o.country, "type": o.org_type, "website": o.website,
+                            "works_with_yale": bool(o.yale_links), "why": why}))
     out.sort(key=lambda x: -x[0])
     return [o for _, o in out[:k]]
 
@@ -411,8 +506,9 @@ def plan(body: PlanIn):
         text = " ".join(filter(None, [text, o.get("title"), o.get("synopsis") or o.get("description") or ""]))
     if len(text) < 20:
         raise HTTPException(422, "Describe your project in a few sentences (at least 20 characters), or pick a funding call.")
-    return {"stage": body.stage, "stage_label": STAGES[body.stage]["label"], "opportunity": opp,
-            "faculty": _match_faculty(text), "partners": _match_partners(text),
+    comp = project_components(text)
+    return {"stage": body.stage, "stage_label": STAGES[body.stage]["label"], "opportunity": opp, "components": comp,
+            "faculty": _match_faculty(comp, text), "partners": _match_partners(comp, text),
             "resources": _match_resources(text), "steps": _steps(body.stage, text)}
 
 

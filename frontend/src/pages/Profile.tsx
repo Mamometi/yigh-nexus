@@ -44,7 +44,7 @@ export function Profile() {
           </div>
         </div>
         <button className="btn btn--lg" onClick={() => { setParams({ collaborators: '1' }); collabRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
-          ✦ Find collaborators
+          Find collaborators
         </button>
       </header>
 

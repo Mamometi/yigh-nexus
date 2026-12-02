@@ -70,7 +70,7 @@ export function ChatWidget() {
   return (
     <>
       <button className={`chat-fab ${open ? 'is-open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="chat-panel"
-              aria-label={open ? 'Close the assistant' : 'Ask the YIGH assistant'}>
+              aria-label={open ? 'Close Ask Nexi' : 'Ask Nexi, the YIGH assistant'}>
         {open ? <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
               : <><svg viewBox="0 0 24 24" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg><span>Ask Nexi</span></>}
       </button>

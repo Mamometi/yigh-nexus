@@ -44,7 +44,7 @@ export function CoauthorBadge() {
 export function ConfidenceMark({ level }: { level: Confidence }) {
   const bars = level === 'high' ? 3 : level === 'medium' ? 2 : 1
   return (
-    <span className="conf" aria-label={`${level} confidence`} title={`${level} confidence. ${CONFIDENCE_HELP}`}>
+    <span className="conf" role="img" aria-label={`${level} confidence`} title={`${level} confidence. ${CONFIDENCE_HELP}`}>
       {[1, 2, 3].map(i => <i key={i} className={i <= bars ? 'on' : ''} />)}
     </span>
   )

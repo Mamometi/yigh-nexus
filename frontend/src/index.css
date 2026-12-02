@@ -1549,3 +1549,44 @@ h1, h2, h3, .osf .osf-head h1, .home4__hero h1, .home4__head h2 { color: var(--y
 .acts__note { background: var(--pale-blue); border-color: #c5d9f2; }
 .hub-search .input { border: 1.5px solid #dddddd; background: #fff; } .hub-search .input:focus { border-color: var(--blue); }
 .home4__tools .tool-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { .home4__tools .tool-grid { grid-template-columns: 1fr 1fr; } } @media (max-width: 560px) { .home4__tools .tool-grid { grid-template-columns: 1fr; } }
+
+/* ================= Yale standard clean-up: restrained type, accessible contrast, no decoration ================= */
+:root { --muted: #5f5f5f; --text-2: #4a4a4a; --on-dark-accent: #a8cfff; }
+/* type scale: YaleNew headings at sensible sizes, Mallory body */
+.home4__hero h1 { font-size: clamp(2.6rem, 5vw, 4rem); letter-spacing: -.02em; line-height: 1.05; }
+.home4__hero h1 em { font-style: normal; color: inherit; }
+.osf .osf-head h1 { font-size: clamp(2.2rem, 4vw, 3.1rem); letter-spacing: -.015em; line-height: 1.08; }
+.home4__head h2, .planp__next { font-size: clamp(1.6rem, 2.6vw, 2.1rem); letter-spacing: -.01em; }
+.kicker::before, .osf .osf-head .eyebrow::before { display: none; }
+/* stage tiles: flat, no decorative circles or colour floods */
+.tile { min-height: 180px; background: #fff !important; box-shadow: inset 0 0 0 1px #dddddd !important; border-radius: 4px !important; }
+.tile::after { display: none; }
+.tile:hover { background: #fff !important; color: var(--ink) !important; transform: none; box-shadow: inset 0 0 0 2px var(--blue) !important; }
+.tile__icon { color: var(--blue); margin: auto 0 .4rem; }
+.home4 .tile .tile__n { color: #5f5f5f; opacity: 1; }
+.home4 .tile .tile__text { opacity: 1; color: #4a4a4a; }
+.tile__go { color: var(--blue); }
+.stage-pick__icon { color: var(--blue); }
+/* cards and buttons: Yale web style is square-ish and quiet */
+.card, .launch__sec, .kit__card, .acts__item, .lsum, .saved, .news section, .offices__list li, .hub-topic-card, .topic__box, .mlist li, .ysteps li, .home3__opp, .stage-pick__opt {
+  border-radius: 4px !important; box-shadow: inset 0 0 0 1px #dddddd !important; }
+.btn { border-radius: 3px; }
+.home4__search input, .hub-search .input, .topnav__search, .seg, .seg button, .wiz, .wiz__s button, .save__btn { border-radius: 3px; }
+/* contrast on dark backgrounds */
+.home-hero .eyebrow, .home-approach .eyebrow, .eyebrow--light, .gbanner__tag, .tool-card__go, .site-footer h4, .num strong, .marquee small { color: var(--on-dark-accent) !important; }
+.osf .osf-head .eyebrow--light { color: var(--blue) !important; }
+.crumbs, .muted, .small.muted, .ysteps__meta, .lfact__q { color: #5f5f5f; }
+/* links inside text must be distinguishable without colour */
+main p a:not(.btn), .crumbs a, .saved__hint a, .lneeds a, .ysteps__meta a, .muted a, .small a:not(.btn), .site-footer__legal a { text-decoration: underline; text-underline-offset: 2px; }
+/* footer: Yale standard legal line */
+.site-footer__legal { max-width: 1280px; margin: 2rem auto 0; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.2); display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-size: .82rem; color: #d6deea; }
+.site-footer__legal a { color: #fff; }
+/* match reasons */
+.whys { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+.why { display: inline-block; font-size: .75rem; padding: .1rem .45rem; border-radius: 3px; background: var(--pale-blue); color: var(--yale-blue); margin-right: .3rem; }
+.why--place, .why--named { background: #e6f2ea; color: #1e5b33; }
+.why--region { background: #f2f2f2; color: #4a4a4a; }
+.readas { background: #fff; box-shadow: inset 0 0 0 1px #dddddd; border-radius: 4px; padding: 1rem 1.2rem; }
+.readas h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+.readas__rows { display: grid; gap: .35rem; }
+.readas__l { display: inline-block; width: 5.5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #4a4a4a; font-weight: 700; }

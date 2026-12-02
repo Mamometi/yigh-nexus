@@ -120,12 +120,13 @@ async function get<T>(path: string, params: Record<string, string | number | boo
   const qs = new URLSearchParams()
   Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') qs.set(k, String(v)) })
   const url = `/api${path}${qs.toString() ? `?${qs}` : ''}`
-  let res: Response
-  try {
-    res = await fetch(url)
-  } catch {
-    throw new Error('Could not reach the Constellation server. Is the API running?')
+  // A server that is starting (or waking on the free host) can drop the first requests: wait and try again first.
+  let res: Response | null = null
+  for (let i = 0; i < 3; i++) {
+    try { res = await fetch(url); if (![502, 503, 504].includes(res.status)) break } catch { res = null }
+    if (i < 2) await new Promise(r => setTimeout(r, 3000 * (i + 1)))
   }
+  if (!res || [502, 503, 504].includes(res.status)) throw new Error('The GRAPPH server isn’t answering yet. If it was idle it may be waking up; please try again in a minute.')
   if (!res.ok) {
     const body = await res.json().catch(() => null)
     throw new Error(body?.detail ? String(body.detail) : `Request failed (${res.status})`)

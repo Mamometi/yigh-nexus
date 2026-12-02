@@ -9,11 +9,11 @@ import { getHome } from './Home'
 /** Home: start the Toolkit at your project's stage, search everything, browse the pathways, see what's closing soon. */
 
 const STAGES = [
-  { key: 'idea', label: 'Exploring an idea', text: 'Find people, partners and funding', icon: '💡', color: '#00356b' },
-  { key: 'applying', label: 'Applying for a grant', text: 'Team, one-pager, letters, facilities', icon: '📝', color: '#0f4d92' },
-  { key: 'awarded', label: 'Just won a grant', text: 'Upload your award letter', icon: '🏆', color: '#286dc0' },
-  { key: 'implementing', label: 'Running the project', text: 'Pay, buy, ship and travel', icon: '⚙️', color: '#4f8fd8' },
-  { key: 'sharing', label: 'Sharing results', text: 'Publish, share data, close out', icon: '📣', color: '#63aaff' },
+  { key: 'idea', label: 'Exploring an idea', text: 'Find people, partners and funding', icon: 'idea', color: '#00356b' },
+  { key: 'applying', label: 'Applying for a grant', text: 'Team, one-pager, letters, facilities', icon: 'applying', color: '#0f4d92' },
+  { key: 'awarded', label: 'Just won a grant', text: 'Upload your award letter', icon: 'awarded', color: '#286dc0' },
+  { key: 'implementing', label: 'Running the project', text: 'Pay, buy, ship and travel', icon: 'implementing', color: '#4f8fd8' },
+  { key: 'sharing', label: 'Sharing results', text: 'Publish, share data, close out', icon: 'sharing', color: '#63aaff' },
 ]
 
 export function Start() {
@@ -23,15 +23,15 @@ export function Start() {
     <div className="home4">
       <section className="home4__hero">
         <p className="kicker">GRAPPH · Yale Institute for Global Health</p>
-        <h1>Where is your <em>project</em>?</h1>
+        <h1>Where is your project?</h1>
         <p className="home4__lede">Pick a stage. We’ll match you with Yale collaborators, partner organizations and resources, and show the steps you’ll need at Yale.</p>
         <div className="home4__stages">
           {STAGES.map((s, i) => (
             <Link key={s.key} to={`/launchpad?stage=${s.key}&step=2`} className="home3__stage tile" style={{ '--c': s.color } as React.CSSProperties}>
               <span className="tile__n">0{i + 1}</span>
-              <span className="tile__icon" aria-hidden>{s.icon}</span>
+              <span className="tile__icon" aria-hidden><HubIcon name={s.icon} size={30} /></span>
               <strong>{s.label}</strong><span className="tile__text">{s.text}</span>
-              <em className="tile__go" aria-hidden>→</em></Link>
+              <span className="tile__go" aria-hidden>→</span></Link>
           ))}
         </div>
         <form className="home4__search" role="search" onSubmit={e => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`) }}>

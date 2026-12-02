@@ -106,7 +106,7 @@ function DirectoryCard({ f }: { f: FacultyCard }) {
   }
   return (
     <article className="card fdir__card" style={{ '--c': f.priorities[0] ? PRIORITY_COLORS[f.priorities[0].slug] : 'var(--navy)' } as React.CSSProperties}>
-      <Link to={`/faculty/${f.id}`} className="fdir__portrait" aria-label={`Open ${f.name}’s profile`} tabIndex={-1}>
+      <Link to={`/faculty/${f.id}`} className="fdir__portrait" aria-hidden="true" tabIndex={-1}>
         <Photo src={f.photo_url} name={f.name} className="fdir__photo" />
         {f.directory === 'ysph' && <span className="fdir__tag">YSPH</span>}
         <span className="fdir__school">{f.school}</span>

@@ -53,7 +53,7 @@ export default function App() {
   return (
     <div className="app app--top">
       {home && <header className="gbanner">
-        <Link to="/" className="gbanner__brand" aria-label="GRAPPH home">
+        <Link to="/" className="gbanner__brand">
           <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden className="gbanner__logo">
             <g stroke="#fff" strokeWidth="2.2"><line x1="12" y1="40" x2="26" y2="14" /><line x1="26" y1="14" x2="48" y2="20" /><line x1="26" y1="14" x2="34" y2="44" /><line x1="12" y1="40" x2="34" y2="44" /><line x1="48" y1="20" x2="52" y2="46" /><line x1="34" y1="44" x2="52" y2="46" /></g>
             <g fill="#fff"><circle cx="12" cy="40" r="5" /><circle cx="26" cy="14" r="6" /><circle cx="34" cy="44" r="5" /></g>
@@ -63,14 +63,14 @@ export default function App() {
             <small className="gbanner__org">Yale Institute for Global Health</small>
             <strong className="gbanner__name">GRA<em>P</em>PH</strong>
             <span className="gbanner__full">Global Health Research and Projects Hub</span>
-            <span className="gbanner__tag">Hub for Global Health at Yale</span>
+            <span className="gbanner__tag">One front door for global health work at Yale</span>
           </span>
         </Link>
         <p className="gbanner__words" aria-hidden>People<br />Partnerships<br />Projects<br />Knowledge<span>A more equitable<br />healthier world</span></p>
       </header>}
 
       <div className={`topnav ${home ? '' : 'topnav--brand'}`}>
-        {!home && <Link to="/" className="topnav__brand" aria-label="GRAPPH home" viewTransition>
+        {!home && <Link to="/" className="topnav__brand" viewTransition>
           <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden>
             <g stroke="#00356b" strokeWidth="3"><line x1="12" y1="40" x2="26" y2="14" /><line x1="26" y1="14" x2="48" y2="20" /><line x1="26" y1="14" x2="34" y2="44" /><line x1="12" y1="40" x2="34" y2="44" /></g>
             <g fill="#00356b"><circle cx="12" cy="40" r="6" /><circle cx="26" cy="14" r="7" /><circle cx="34" cy="44" r="6" /></g><circle cx="48" cy="20" r="6" fill="#1271e3" />
@@ -139,6 +139,12 @@ export default function App() {
             <div><h4>YIGH</h4><ul><li><a href="https://medicine.yale.edu/yigh/" target="_blank" rel="noreferrer">YIGH website ↗</a></li>
               <li><a href="https://medicine.yale.edu/yigh/news" target="_blank" rel="noreferrer">News ↗</a></li>
               <li><a href="https://medicine.yale.edu/about/contact-us/" target="_blank" rel="noreferrer">Contact ↗</a></li></ul></div>
+          </div>
+          <div className="site-footer__legal">
+            <a href="https://www.yale.edu/" target="_blank" rel="noreferrer">Yale University</a>
+            <span>© {new Date().getFullYear()} Yale University. All rights reserved.</span>
+            <a href="https://usability.yale.edu/digital-accessibility/accessibility-at-yale" target="_blank" rel="noreferrer">Accessibility at Yale</a>
+            <a href="https://privacy.yale.edu/" target="_blank" rel="noreferrer">Privacy</a>
           </div>
           <p className="site-footer__note">Data from public Yale faculty profiles, YIGH pages, Yale office pages and official funder records. Tags, matches and team proposals are generated and should be verified.</p>
         </footer>

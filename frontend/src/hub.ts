@@ -1,11 +1,12 @@
 // GRAPPH hub API: pathways, Facilities & Resources builder, letters of support
 export interface TopicCard { section: string; slug: string; title: string; summary: string }
 export interface Section { slug: string; title: string; short?: string; icon: string; color: string; summary: string; topics: TopicCard[]; links?: { title: string; path: string }[] }
-export interface PlanPerson { id: number; name: string; title: string | null; school: string | null; why: string[] }
-export interface PlanOrg { id: number; name: string; country: string | null; type: string; website: string | null; works_with_yale: boolean; why: string[] }
+export interface Why { kind: 'topic' | 'method' | 'place' | 'region' | 'named'; tag: string }
+export interface PlanPerson { id: number; name: string; title: string | null; school: string | null; why: Why[]; covers?: string[] }
+export interface PlanOrg { id: number; name: string; country: string | null; type: string; website: string | null; works_with_yale: boolean; why: Why[] }
 export interface PlanResource { id: string; name: string; url: string; category: string; text: string }
 export interface PlanStep extends TopicCard { section_title: string; why: string; office: string | null; path: string }
-export interface Plan { stage: string; stage_label: string; opportunity: { id: number; title: string; funder: string | null } | null;
+export interface Plan { stage: string; stage_label: string; components: { topics: string[]; methods: string[]; places: string[] }; opportunity: { id: number; title: string; funder: string | null } | null;
   faculty: PlanPerson[]; partners: PlanOrg[]; resources: PlanResource[]; steps: PlanStep[] }
 export interface Office { name: string; url?: string | null; email?: string | null; topics: TopicCard[] }
 export interface Link_ { title: string; url: string; note?: string }
@@ -31,9 +32,26 @@ export interface LetterRequest { id: number; signer: string; project_title: stri
   confirm: string; status: string; created_at: string; warning?: string | null }
 export interface SearchHit { title: string; summary: string; kind: string; path: string }
 
+const WAKING = 'The server is waking up after a quiet spell. Please try again in a minute.'
+
+/** Safe to repeat: reads, plus the Toolkit's matching (it changes nothing on the server). */
+const retryable = (path: string, init?: RequestInit) => !init?.method || init.method === 'GET' || path === '/api/hub/plan'
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { credentials: 'same-origin', ...init,
-    headers: init?.body ? { 'content-type': 'application/json' } : undefined })
+  // The free server sleeps when idle; its first answers can fail while it starts. Wait and try again before giving up.
+  const tries = retryable(path, init) ? 3 : 1
+  let r: Response | null = null
+  for (let i = 0; i < tries; i++) {
+    try {
+      r = await fetch(path, { credentials: 'same-origin', ...init,
+        headers: init?.body ? { 'content-type': 'application/json' } : undefined })
+      if (![502, 503, 504].includes(r.status)) break
+    } catch {
+      r = null                                  // network error ("Load failed" in Safari)
+    }
+    if (i < tries - 1) await new Promise(res => setTimeout(res, 4000 * (i + 1)))
+  }
+  if (!r || [502, 503, 504].includes(r.status)) throw new Error(WAKING)
   if (!r.ok) {
     let msg = `Request failed (${r.status})`
     try { const d = await r.json(); msg = typeof d.detail === 'string' ? d.detail : Array.isArray(d.detail) ? 'Please check the form: ' + d.detail.map((x: { loc: string[] }) => x.loc.at(-1)).join(', ') : msg } catch { /* keep default */ }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, launchpad, radar, type ConceptDoc, type Workspace } from '../api'
-import { hub, type Plan } from '../hub'
+import { hub, type Plan, type Why } from '../hub'
 import { useAuth } from '../auth'
 import { Deadline } from '../components/OppCardView'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
@@ -17,11 +17,11 @@ import { FacilitiesBuilder, Letters } from './HubTools'
 
 // The stage of the project decides which Yale steps and which follow-up tools are shown.
 const STAGES = [
-  { key: 'idea', label: 'Exploring an idea', text: 'Looking for people, partners and funding to get started.', icon: '💡' },
-  { key: 'applying', label: 'Applying for a grant', text: 'Writing a proposal for a specific call, or about to.', icon: '📝' },
-  { key: 'awarded', label: 'Just won a grant', text: 'Funded and getting the project set up at Yale.', icon: '🏆' },
-  { key: 'implementing', label: 'Running the project', text: 'Need implementation support: paying, buying, shipping, travel.', icon: '⚙️' },
-  { key: 'sharing', label: 'Sharing results', text: 'Publishing, sharing data and closing out.', icon: '📣' },
+  { key: 'idea', label: 'Exploring an idea', text: 'Looking for people, partners and funding to get started.', icon: 'idea' },
+  { key: 'applying', label: 'Applying for a grant', text: 'Writing a proposal for a specific call, or about to.', icon: 'applying' },
+  { key: 'awarded', label: 'Just won a grant', text: 'Funded and getting the project set up at Yale.', icon: 'awarded' },
+  { key: 'implementing', label: 'Running the project', text: 'Need implementation support: paying, buying, shipping, travel.', icon: 'implementing' },
+  { key: 'sharing', label: 'Sharing results', text: 'Publishing, sharing data and closing out.', icon: 'sharing' },
 ] as const
 type Stage = typeof STAGES[number]['key']
 const APPLYING = (s: string) => s === 'idea' || s === 'applying'
@@ -120,7 +120,7 @@ export function Launchpad() {
           {STAGES.map(s => (
             <button key={s.key} role="radio" aria-checked={stage === s.key} className={`stage-pick__opt ${stage === s.key ? 'is-on' : ''}`}
                     onClick={() => go({ stage: s.key, step: 2 })}>
-              <span className="stage-pick__icon" aria-hidden>{s.icon}</span><strong>{s.label}</strong><span>{s.text}</span></button>
+              <span className="stage-pick__icon" aria-hidden><HubIcon name={s.icon} size={26} /></span><strong>{s.label}</strong><span>{s.text}</span></button>
           ))}
         </section>
       )}
@@ -171,24 +171,27 @@ function Matches({ plan, team, toggleTeam }: { plan: Plan; team: number[]; toggl
   return (
     <div className="wiz__panel matches">
       {plan.opportunity && <p className="muted small">Matched to: <Link to={`/radar/${plan.opportunity.id}`}>{plan.opportunity.title}</Link></p>}
+      <ReadAs comp={plan.components} />
       <section className="launch__sec"><h2>Possible Yale collaborators</h2>
-        {plan.faculty.length === 0 ? <p className="muted">No close matches. Try adding a topic or place to your description, or <Link to="/directory">browse the Faculty Directory</Link>.</p>
+        <p className="muted small">Each person shares at least one topic or method with your project. Places add weight but never count on their own.</p>
+        {plan.faculty.length === 0 ? <p className="muted">No faculty share a topic or method with this project yet. Name the health topic (for example malaria or maternal health) or the method (for example a trial or digital health), or <Link to="/directory">browse the Faculty Directory</Link>.</p>
           : <ul className="mlist">{plan.faculty.map(f => (
             <li key={f.id} className={team.includes(f.id) ? 'is-on' : ''}>
               <label className="mlist__pick"><input type="checkbox" checked={team.includes(f.id)} onChange={() => toggleTeam(f.id)} /> Add to my team</label>
               <Link to={`/faculty/${f.id}`}><strong>{f.name}</strong></Link>
               <span className="muted small">{[f.title, f.school].filter(Boolean).join(' · ')}</span>
-              {f.why.length > 0 && <span className="mlist__why">Matches: {f.why.join(', ')}</span>}
+              <WhyChips why={f.why} />
             </li>))}</ul>}
       </section>
       <section className="launch__sec"><h2>Partner organizations</h2>
-        {plan.partners.length === 0 ? <p className="muted">No organizations matched. Mention a country in your description, or <Link to="/partners">browse partners</Link>.</p>
+        <p className="muted small">Each organization works in your country or region, or shares a specific topic with your project.</p>
+        {plan.partners.length === 0 ? <p className="muted">No organizations work where your project is or share its topic. Mention the country, or <Link to="/partners">browse partners</Link>.</p>
           : <ul className="mlist">{plan.partners.map(o => (
             <li key={o.id}>
               {o.website ? <a href={o.website} target="_blank" rel="noreferrer"><strong>{o.name}</strong> ↗</a> : <strong>{o.name}</strong>}
               <span className="muted small">{[o.country, o.type.replace(/_/g, ' ')].filter(Boolean).join(' · ')}{' '}
                 <span className={`rel rel--${o.works_with_yale ? 'documented' : 'proposed'}`}>{o.works_with_yale ? 'Works with Yale' : 'No Yale link found yet'}</span></span>
-              {o.why.length > 0 && <span className="mlist__why">Matches: {o.why.join(', ')}</span>}
+              <WhyChips why={o.why} />
               <SaveButton small item={{ kind: 'partner', id: o.id, title: o.name, sub: o.country, url: o.website }} />
             </li>))}</ul>}
       </section>
@@ -287,6 +290,29 @@ function ToolsToGetItDone() {
   )
 }
 
+const KIND_LABEL: Record<Why['kind'], string> = { topic: 'Topic', method: 'Method', place: 'Works in', region: 'Nearby', named: '' }
+
+/** Why someone was suggested: the project components they share, e.g. "Topic: Malaria · Works in: Uganda". */
+function WhyChips({ why }: { why: Why[] }) {
+  if (!why.length) return null
+  return <span className="whys">{why.map(w => <span key={w.kind + w.tag} className={`why why--${w.kind}`}>{KIND_LABEL[w.kind] ? `${KIND_LABEL[w.kind]}: ` : ''}{w.tag}</span>)}</span>
+}
+
+/** What the matcher understood from the project, so the suggestions can be checked against it. */
+function ReadAs({ comp }: { comp: Plan['components'] }) {
+  const empty = !comp.topics.length && !comp.methods.length
+  return (
+    <section className="readas" aria-label="How we read your project">
+      <h2>We read your project as</h2>
+      <div className="readas__rows">
+        {([['Topics', comp.topics], ['Methods', comp.methods], ['Places', comp.places]] as [string, string[]][]).map(([l, list]) => (
+          <div key={l}><span className="readas__l">{l}</span>{list.length ? list.map(t => <span key={t} className="why">{t}</span>) : <span className="muted small">none found</span>}</div>))}
+      </div>
+      {empty && <p className="small">We couldn’t tell what the project is about, so we haven’t suggested anyone. Go back and mention the health topic, the method or the country.</p>}
+    </section>
+  )
+}
+
 function YaleSteps({ plan, stage }: { plan: Plan; stage: string }) {
   // steps the project text points to start ticked; the person ticks the rest that apply
   const [applies, setApplies] = useState<string[]>(() => readList<string>(appliesKey(stage), plan.steps.filter(x => x.why.startsWith('Your project')).map(x => x.slug)))
@@ -327,7 +353,7 @@ export function PlanPage() {
         <h1>Your project plan</h1>
         <p className="lede">{plan.opportunity ? <>For <Link to={`/radar/${plan.opportunity.id}`}>{plan.opportunity.title}</Link>{plan.opportunity.funder && ` (${plan.opportunity.funder})`}</> : projectText}</p>
         <div className="planp__tools"><Link className="btn btn--ghost" to={`/launchpad?${query(4)}`}>← Edit my answers</Link>
-          <button className="btn btn--ghost" onClick={() => window.print()}>🖶 Print or save as PDF</button></div>
+          <button className="btn btn--ghost" onClick={() => window.print()}>Print or save as PDF</button></div>
       </div></header>
 
       {mode === 'upload' && readInfo() && <div className="planp__letter"><LetterSummary info={readInfo()!} compact /></div>}
@@ -384,7 +410,7 @@ function Actions({ stage, id, desc, team, toggleTeam, onPickCall }: { stage: str
   ]
   return (
     <div className="wiz__panel acts">
-      {stage === 'awarded' && <p className="acts__note">🏆 Congratulations! Since you’re already funded, we’ve left out the proposal tools and focused on setting up your award.</p>}
+      {stage === 'awarded' && <p className="acts__note">Congratulations on your award. Since you’re already funded, we’ve left out the proposal tools and focused on setting up your award.</p>}
       {items.map(it => (
         <section key={it.key} className={`acts__item ${open === it.key ? 'is-open' : ''}`}>
           <button className="acts__head" aria-expanded={open === it.key} onClick={() => setOpen(open === it.key ? null : it.key)}>
@@ -412,7 +438,7 @@ function ContactTeam({ team, toggleTeam, desc, stage }: { team: number[]; toggle
           {p.email ? <a className="small" href={`mailto:${p.email}`}>{p.email}</a> : <a className="small" href={p.profile_url} target="_blank" rel="noreferrer">No public email; see profile ↗</a>}
           <button className="link-btn small" onClick={() => toggleTeam(p.id)}>Remove</button></li>))}</ul>
       {emails.length > 0 && <a className="btn" href={`mailto:${emails.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
-        Open an email draft to {emails.length === 1 ? 'this person' : `all ${emails.length}`} ✉</a>}
+        Open an email draft to {emails.length === 1 ? 'this person' : `all ${emails.length}`}</a>}
       <p className="muted small">This opens a draft in your own email app for you to edit and send. GRAPPH doesn’t send anything or tell anyone you looked.</p>
     </>
   )
